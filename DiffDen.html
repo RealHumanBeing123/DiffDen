@@ -1,0 +1,507 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DiffDen (offline)</title>
+<style>
+  :root {
+    --bg: #f6f7f8; --card: #ffffff; --text: #1d2125; --muted: #5d6670; --line: #dadfe4;
+    --accent: #0d9488; --accent-dark: #0f766e; --on-accent: #ffffff;
+    --add-bg: #e3f5e8; --add-strong: #a9e3bb; --del-bg: #fdeaea; --del-strong: #f5b8b8; --empty: #eef0f2; --gap: #e8f0f8;
+    --warn-bg: #fff6df; --warn-text: #7a5200; --good-bg: #e3f5e8; --good-text: #14532d;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #121416; --card: #1b1e21; --text: #e6e9ec; --muted: #9aa3ab; --line: #2c3237;
+      --accent: #2dd4bf; --accent-dark: #5eead4; --on-accent: #0b0b0b;
+      --add-bg: #12301d; --add-strong: #20613a; --del-bg: #3a1717; --del-strong: #7f2c2c; --empty: #1f2327; --gap: #1c2733;
+      --warn-bg: #3a2f12; --warn-text: #f1cf86; --good-bg: #12301d; --good-text: #9be5b3;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1280px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { margin: 0 0 4px; font-size: 28px; }
+  .sub { color: var(--muted); margin: 0 0 16px; }
+  .badge { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--accent); color: var(--on-accent); vertical-align: middle; margin-left: 8px; }
+  button { font: inherit; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent); color: var(--on-accent); cursor: pointer; }
+  button:hover { background: var(--accent-dark); }
+  button.secondary { background: transparent; color: var(--accent-dark); }
+  button.secondary:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+  button:disabled { opacity: .45; cursor: default; }
+  button:focus-visible, textarea:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .pane { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px 12px; min-width: 0; }
+  .pane header { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-bottom: 6px; }
+  .pane h2 { font-size: 15px; margin: 0; color: var(--accent-dark); }
+  .fname { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 40%; }
+  .pane header .sp { flex: 1; }
+  .pane header button { padding: 3px 10px; font-size: 13px; }
+  textarea { width: 100%; height: 190px; resize: vertical; font: 13px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text); white-space: pre; }
+  textarea.drag { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--bg)); }
+  .opts { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; margin: 12px 0; }
+  .opts label { display: flex; align-items: center; gap: 6px; color: var(--text); font-size: 14px; }
+  .opts label { min-width: 0; max-width: 100%; }
+  @media (max-width: 760px) { .opts label { flex-wrap: wrap; } .opts select { width: 100%; } }
+  .opts select { max-width: 100%; font: inherit; padding: 3px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text); }
+  .opts input[type=checkbox] { width: 16px; height: 16px; margin: 0; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px 0 10px; }
+  .stat { font-weight: 600; margin-right: 6px; }
+  .stat.same { color: var(--good-text); background: var(--good-bg); padding: 2px 10px; border-radius: 999px; }
+  .sa { color: #15803d; } .sd { color: #b91c1c; }
+  @media (prefers-color-scheme: dark) { .sa { color: #6ee7a0; } .sd { color: #fca5a5; } }
+  .warn { background: var(--warn-bg); color: var(--warn-text); border-radius: 6px; padding: 8px 12px; margin: 8px 0; font-size: 13px; }
+  .warn ul { margin: 0; padding-left: 18px; }
+  .result { background: var(--card); border: 1px solid var(--line); border-radius: 8px; overflow: auto; max-height: 75vh; }
+  table.d { border-collapse: collapse; width: 100%; font: 13px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; table-layout: fixed; }
+  table.d td { padding: 0 8px; vertical-align: top; border: 0; }
+  td.ln { width: 3.6em; text-align: right; color: var(--muted); user-select: none; background: var(--empty); padding: 0 6px; }
+  td.sg { width: 1.6em; text-align: center; user-select: none; color: var(--muted); }
+  td.tx { white-space: pre; overflow-x: hidden; }
+  .wrap td.tx { white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere; }
+  td.add { background: var(--add-bg); } td.del { background: var(--del-bg); } td.none { background: var(--empty); }
+  td.ign { opacity: .6; }
+  mark { color: inherit; border-radius: 2px; }
+  td.add mark { background: var(--add-strong); } td.del mark { background: var(--del-strong); }
+  tr.gap td { background: var(--gap); color: var(--muted); text-align: center; padding: 3px; cursor: pointer; user-select: none; font-family: system-ui, sans-serif; font-size: 12.5px; }
+  tr.gap:hover td { filter: brightness(.96); }
+  tr.cur td { box-shadow: inset 0 2px 0 var(--accent), inset 0 -2px 0 var(--accent); }
+  .empty { padding: 24px; text-align: center; color: var(--muted); }
+  details { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px 16px; margin: 12px 0; }
+  summary { cursor: pointer; font-weight: 600; color: var(--accent-dark); }
+  details p, details li { font-size: 14px; }
+  footer { color: var(--muted); font-size: 13px; margin-top: 24px; }
+  @media (max-width: 760px) { .inputs { grid-template-columns: 1fr; } td.ln { width: 2.6em; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>DiffDen <span class="badge">offline</span></h1>
+  <p class="sub">Paste two versions of some text, or open two files, and see exactly what changed. Nothing is uploaded: your text never leaves this page, and it makes no network requests.</p>
+
+  <div class="inputs">
+    <section class="pane">
+      <header><h2>Original</h2><span class="fname" id="nameA"></span><span class="sp"></span>
+        <button type="button" class="secondary" id="openA">Open file...</button><button type="button" class="secondary" id="clearA">Clear</button></header>
+      <textarea id="ta" spellcheck="false" wrap="off" placeholder="Paste the old text here, or drop a file on this box"></textarea>
+      <input type="file" id="fileA" hidden>
+    </section>
+    <section class="pane">
+      <header><h2>Changed</h2><span class="fname" id="nameB"></span><span class="sp"></span>
+        <button type="button" class="secondary" id="openB">Open file...</button><button type="button" class="secondary" id="clearB">Clear</button></header>
+      <textarea id="tb" spellcheck="false" wrap="off" placeholder="Paste the new text here, or drop a file on this box"></textarea>
+      <input type="file" id="fileB" hidden>
+    </section>
+  </div>
+
+  <div class="opts">
+    <label>View <select id="view"><option value="sbs">Side by side</option><option value="uni">Unified (one column)</option></select></label>
+    <label>Whitespace <select id="ws">
+      <option value="none">Compare exactly</option><option value="trail">Ignore spaces at line ends</option><option value="ends">Ignore spaces at line starts and ends</option>
+      <option value="space">Ignore amount of spaces</option><option value="all">Ignore all spaces</option></select></label>
+    <label><input type="checkbox" id="nocase"> Ignore upper/lower case</label>
+    <label><input type="checkbox" id="noblank"> Ignore blank lines</label>
+    <label><input type="checkbox" id="ignoreEol" checked> Ignore a missing final newline</label>
+    <label>Unchanged lines to show <select id="ctx"><option value="3">3</option><option value="5">5</option><option value="10">10</option><option value="all">All</option></select></label>
+    <label><input type="checkbox" id="words" checked> Highlight changed words</label>
+    <label><input type="checkbox" id="wrap" checked> Wrap long lines</label>
+  </div>
+
+  <div class="bar">
+    <span id="stat" class="stat"></span>
+    <button type="button" id="prev" class="secondary">&larr; Previous change</button>
+    <button type="button" id="next">Next change &rarr;</button>
+    <button type="button" id="swap" class="secondary">Swap sides</button>
+    <button type="button" id="copy" class="secondary">Copy as unified diff</button>
+    <button type="button" id="save" class="secondary">Save as .diff file</button>
+    <button type="button" id="sample" class="secondary">Try an example</button>
+  </div>
+  <div id="warns" class="warn" hidden></div>
+  <div id="result" class="result"><div class="empty">Paste or open some text above and the differences appear here.</div></div>
+
+  <details>
+    <summary>How to read this</summary>
+    <ul>
+      <li><strong>Red</strong> means the text is only in the original (removed). <strong>Green</strong> means it is only in the changed version (added).</li>
+      <li>On a changed line, the darker patches show exactly which words differ.</li>
+      <li>Blue bars hide long stretches of identical lines. Click one to show them.</li>
+      <li>The unified diff is the standard format used by <code>git diff</code> and <code>diff -u</code>. Lines starting with <code>-</code> were removed and lines starting with <code>+</code> were added. Programs like <code>patch</code> and <code>git apply</code> can read it.</li>
+      <li>The options above only change what counts as a difference. The text shown is always your real text.</li>
+    </ul>
+  </details>
+
+  <footer>Everything runs in your browser, on your computer. For very large inputs with huge numbers of differences the page shows a rougher comparison and says so. Files are read as text; binary files are not supported. This compares lines, so it is meant for text, code, configuration and notes.</footer>
+</main>
+<script>
+"use strict";
+// ---- DiffDen core: pure functions, no page access ----------------------------
+function splitText(text) {
+  text = String(text || "").replace(/\r\n?/g, "\n");
+  if (text === "") return { lines: [], eol: true };
+  var eol = text.charAt(text.length - 1) === "\n";
+  if (eol) text = text.slice(0, -1);
+  return { lines: text.split("\n"), eol: eol };
+}
+
+// Turn a line into the text used for comparing, following the options.
+function keyOf(line, o) {
+  var k = line;
+  if (o.ws === "all") k = k.replace(/\s+/g, "");
+  else if (o.ws === "space") k = k.replace(/[ \t]+/g, " ").replace(/^ | $/g, "");
+  else if (o.ws === "ends") k = k.replace(/^\s+|\s+$/g, "");
+  else if (o.ws === "trail") k = k.replace(/\s+$/, "");
+  if (o.nocase) k = k.toLowerCase();
+  return k;
+}
+
+// Myers O(ND) diff on arrays of small integers. Returns edit list or null if too different.
+function myers(a, b, maxD) {
+  var n = a.length, m = b.length, max = n + m;
+  if (max === 0) return [];
+  var off = max + 1, V = new Int32Array(2 * max + 3), trace = [], d, k, x, y;
+  V[off + 1] = 0;
+  var lim = Math.min(max, maxD);
+  for (d = 0; d <= lim; d++) {
+    trace.push(V.slice(off - d - 1, off + d + 2));
+    for (k = -d; k <= d; k += 2) {
+      if (k === -d || (k !== d && V[off + k - 1] < V[off + k + 1])) x = V[off + k + 1];
+      else x = V[off + k - 1] + 1;
+      y = x - k;
+      while (x < n && y < m && a[x] === b[y]) { x++; y++; }
+      V[off + k] = x;
+      if (x >= n && y >= m) return backtrack(trace, n, m, d);
+    }
+  }
+  return null;
+}
+function backtrack(trace, n, m, D) {
+  var x = n, y = m, edits = [], d, k, snap, pk, px, py;
+  for (d = D; d >= 0; d--) {
+    snap = trace[d];
+    k = x - y;
+    if (k === -d || (k !== d && snap[k - 1 + d + 1] < snap[k + 1 + d + 1])) pk = k + 1; else pk = k - 1;
+    px = snap[pk + d + 1]; py = px - pk;
+    while (x > px && y > py) { edits.push({ t: "=", a: x - 1, b: y - 1 }); x--; y--; }
+    if (d > 0) { if (x === px) edits.push({ t: "+", b: y - 1 }); else edits.push({ t: "-", a: x - 1 }); }
+    x = px; y = py;
+  }
+  return edits.reverse();
+}
+
+// Compare two texts. Returns {A, B, edits, rough}.
+function compareTexts(ta, tb, o) {
+  var sa = splitText(ta), sb = splitText(tb);
+  var A = sa.lines, B = sb.lines;
+  var ka = A.map(function (l) { return keyOf(l, o); }), kb = B.map(function (l) { return keyOf(l, o); });
+  if (!o.ignoreEol) {
+    if (!sa.eol && ka.length) ka[ka.length - 1] += "\u0000noeol";
+    if (!sb.eol && kb.length) kb[kb.length - 1] += "\u0000noeol";
+  }
+  // blank lines: drop them from the comparison but remember where they were
+  var ia = [], ib = [], i;
+  for (i = 0; i < A.length; i++) if (!(o.noblank && keyOf(A[i], { ws: "all" }) === "")) ia.push(i);
+  for (i = 0; i < B.length; i++) if (!(o.noblank && keyOf(B[i], { ws: "all" }) === "")) ib.push(i);
+  var map = new Map(), id = 0;
+  function num(s) { var v = map.get(s); if (v === undefined) { v = id++; map.set(s, v); } return v; }
+  var na = ia.map(function (j) { return num(ka[j]); }), nb = ib.map(function (j) { return num(kb[j]); });
+  // trim common start and end
+  var s = 0, e = 0;
+  while (s < na.length && s < nb.length && na[s] === nb[s]) s++;
+  while (e < na.length - s && e < nb.length - s && na[na.length - 1 - e] === nb[nb.length - 1 - e]) e++;
+  var midA = na.slice(s, na.length - e), midB = nb.slice(s, nb.length - e);
+  var mid = myers(midA, midB, 3000), rough = false;
+  if (mid === null) {
+    rough = true; mid = [];
+    midA.forEach(function (_, q) { mid.push({ t: "-", a: q }); });
+    midB.forEach(function (_, q) { mid.push({ t: "+", b: q }); });
+  }
+  var core = [], q;
+  for (q = 0; q < s; q++) core.push({ t: "=", a: q, b: q });
+  mid.forEach(function (x) {
+    var r = { t: x.t };
+    if (x.a !== undefined) r.a = x.a + s;
+    if (x.b !== undefined) r.b = x.b + s;
+    core.push(r);
+  });
+  for (q = 0; q < e; q++) core.push({ t: "=", a: na.length - e + q, b: nb.length - e + q });
+  // map back to real line numbers and re-insert ignored blank lines as equal lines
+  var edits = [], pa = 0, pb = 0;
+  function flushBlanks(toA, toB) {
+    while (pa < toA && pb < toB) { edits.push({ t: "=", a: pa++, b: pb++ }); }
+    while (pa < toA) edits.push({ t: "-", a: pa++, ig: true });
+    while (pb < toB) edits.push({ t: "+", b: pb++, ig: true });
+  }
+  core.forEach(function (x) {
+    if (x.t === "=") { flushBlanks(ia[x.a], ib[x.b]); edits.push({ t: "=", a: pa++, b: pb++ }); }
+    else if (x.t === "-") { flushBlanks(ia[x.a], pb); edits.push({ t: "-", a: pa++ }); }
+    else { flushBlanks(pa, ib[x.b]); edits.push({ t: "+", b: pb++ }); }
+  });
+  flushBlanks(A.length, B.length);
+  // blank-only differences: when ignoring blank lines, lines skipped on one side only still show as +/-; keep them
+  return { A: A, B: B, edits: edits, rough: rough, eolA: sa.eol, eolB: sb.eol };
+}
+
+// Classic unified diff text.
+function unifiedText(r, ctx, nameA, nameB) {
+  var edits = r.edits, A = r.A, B = r.B, n = edits.length, i;
+  var aPos = [], bPos = [], pa = 0, pb = 0, ch = [];
+  for (i = 0; i < n; i++) {
+    aPos.push(pa); bPos.push(pb);
+    if (edits[i].t !== "+") pa++;
+    if (edits[i].t !== "-") pb++;
+    if (edits[i].t !== "=" && !edits[i].ig) ch.push(i);
+  }
+  if (!ch.length) return "";
+  var hunks = [], cur = null;
+  ch.forEach(function (c) {
+    if (cur && c - cur.last - 1 <= 2 * ctx) { cur.last = c; }
+    else { cur = { first: c, last: c }; hunks.push(cur); }
+  });
+  var out = ["--- " + nameA, "+++ " + nameB];
+  hunks.forEach(function (h) {
+    var s = Math.max(0, h.first - ctx), e = Math.min(n - 1, h.last + ctx), ac = 0, bc = 0, body = [];
+    for (i = s; i <= e; i++) {
+      var x = edits[i], line;
+      if (x.t === "=") { line = " " + A[x.a]; ac++; bc++; if (x.a === A.length - 1 && !r.eolA) body.push(line, "\\ No newline at end of file"); else body.push(line); }
+      else if (x.t === "-") { ac++; body.push("-" + A[x.a]); if (x.a === A.length - 1 && !r.eolA) body.push("\\ No newline at end of file"); }
+      else { bc++; body.push("+" + B[x.b]); if (x.b === B.length - 1 && !r.eolB) body.push("\\ No newline at end of file"); }
+    }
+    var as = ac === 0 ? aPos[s] : aPos[s] + 1, bs = bc === 0 ? bPos[s] : bPos[s] + 1;
+    out.push("@@ -" + as + (ac === 1 ? "" : "," + ac) + " +" + bs + (bc === 1 ? "" : "," + bc) + " @@");
+    out = out.concat(body);
+  });
+  return out.join("\n") + "\n";
+}
+
+// Word-level difference between two lines. Returns {a:[[text,changed]...], b:[...], same:fraction}
+function wordDiff(x, y, nocase) {
+  var re = /\s+|[A-Za-z0-9_À-￿]+|[^\sA-Za-z0-9_À-￿]/g;
+  var ta = x.match(re) || [], tb = y.match(re) || [];
+  if (ta.length > 400 || tb.length > 400) return null;
+  var ca = nocase ? ta.map(function (t) { return t.toLowerCase(); }) : ta, cb = nocase ? tb.map(function (t) { return t.toLowerCase(); }) : tb;
+  var n = ca.length, m = cb.length, i, j, L = [];
+  for (i = 0; i <= n; i++) L.push(new Int32Array(m + 1));
+  for (i = n - 1; i >= 0; i--) for (j = m - 1; j >= 0; j--)
+    L[i][j] = ca[i] === cb[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  var ra = [], rb = [], common = 0;
+  i = 0; j = 0;
+  while (i < n && j < m) {
+    if (ca[i] === cb[j]) { ra.push([ta[i], false]); rb.push([tb[j], false]); if (!/^\s+$/.test(ta[i])) common++; i++; j++; }
+    else if (L[i + 1][j] >= L[i][j + 1]) { ra.push([ta[i], true]); i++; }
+    else { rb.push([tb[j], true]); j++; }
+  }
+  while (i < n) { ra.push([ta[i], true]); i++; }
+  while (j < m) { rb.push([tb[j], true]); j++; }
+  function merge(r) { var o = []; r.forEach(function (p) { if (o.length && o[o.length - 1][1] === p[1]) o[o.length - 1][0] += p[0]; else o.push([p[0], p[1]]); }); return o; }
+  var words = Math.max(1, Math.max(ta.filter(function (t) { return !/^\s+$/.test(t); }).length, tb.filter(function (t) { return !/^\s+$/.test(t); }).length));
+  return { a: merge(ra), b: merge(rb), same: common / words };
+}
+
+// Turn the edit list into rows for display. Each row: {k:"eq"|"del"|"add"|"mod", a, b, chg}
+function buildRows(r) {
+  var rows = [], dels = [], adds = [], chg = 0;
+  function flush() {
+    if (!dels.length && !adds.length) return;
+    var len = Math.max(dels.length, adds.length), q;
+    for (q = 0; q < len; q++) {
+      var hasA = q < dels.length, hasB = q < adds.length;
+      rows.push({ k: hasA && hasB ? "mod" : (hasA ? "del" : "add"), a: hasA ? dels[q] : -1, b: hasB ? adds[q] : -1, chg: q === 0 ? ++chg : 0 });
+    }
+    dels = []; adds = [];
+  }
+  r.edits.forEach(function (e) {
+    if (e.ig) { flush(); rows.push({ k: e.t === "-" ? "del" : "add", a: e.a === undefined ? -1 : e.a, b: e.b === undefined ? -1 : e.b, ig: true, chg: 0 }); }
+    else if (e.t === "=") { flush(); rows.push({ k: "eq", a: e.a, b: e.b, chg: 0 }); }
+    else if (e.t === "-") dels.push(e.a); else adds.push(e.b);
+  });
+  flush();
+  return rows;
+}
+function stats(r) {
+  var s = { add: 0, del: 0 };
+  r.edits.forEach(function (e) { if (e.ig) return; if (e.t === "+") s.add++; else if (e.t === "-") s.del++; });
+  s.same = s.add === 0 && s.del === 0;
+  return s;
+}
+if (false) module.exports = { splitText: splitText, keyOf: keyOf, myers: myers, compareTexts: compareTexts, unifiedText: unifiedText, wordDiff: wordDiff, buildRows: buildRows, stats: stats };
+
+(function () {
+  if (typeof document === "undefined") return;
+  var $ = function (id) { return document.getElementById(id); };
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+  var expanded = {}, curIdx = -1, lastUnified = "", lastRows = [], timer = null, showAll = false;
+  var names = { a: "", b: "" };
+  var CAP = 4000;
+
+  function opts() {
+    return { ws: $("ws").value, nocase: $("nocase").checked, noblank: $("noblank").checked, ignoreEol: $("ignoreEol").checked };
+  }
+  function schedule() { clearTimeout(timer); timer = setTimeout(function () { expanded = {}; curIdx = -1; showAll = false; run(); }, 150); }
+
+  function cell(tr, cls, text) { var td = el("td", cls, text); tr.appendChild(td); return td; }
+  function fill(td, parts, line) {
+    if (parts) parts.forEach(function (p) { if (p[1]) { var m = el("mark"); m.textContent = p[0]; td.appendChild(m); } else td.appendChild(document.createTextNode(p[0])); });
+    else td.textContent = line;
+  }
+
+  function run() {
+    var ta = $("ta").value, tb = $("tb").value, o = opts();
+    var res = $("result"), warns = [], w = $("warns");
+    if (ta === "" && tb === "") {
+      res.textContent = ""; res.appendChild(el("div", "empty", "Paste or open some text above and the differences appear here."));
+      $("stat").textContent = ""; $("stat").className = "stat"; w.hidden = true; lastUnified = ""; lastRows = []; setNav(false); return;
+    }
+    if (/\u0000/.test(ta + tb)) warns.push("This looks like a binary file. DiffDen compares text, so the result may be meaningless.");
+    var r = compareTexts(ta, tb, o), st = stats(r);
+    if (r.rough) warns.push("These texts differ so much that an exact comparison would be very slow, so the result is rough: everything that doesn't match at the start or end is shown as removed and added.");
+    var ctxv = $("ctx").value, ctx = ctxv === "all" ? 1e9 : parseInt(ctxv, 10);
+    lastUnified = unifiedText(r, ctxv === "all" ? 3 : ctx, names.a || "original", names.b || "changed");
+    var rows = buildRows(r);
+    var stEl = $("stat"); stEl.textContent = ""; 
+    if (st.same) { stEl.className = "stat same"; stEl.textContent = "No differences"; }
+    else {
+      stEl.className = "stat";
+      var changes = rows.filter(function (x) { return x.chg > 0; }).length;
+      stEl.appendChild(document.createTextNode(changes + (changes === 1 ? " change: " : " changes: ")));
+      var d = el("span", "sd", "−" + st.del + " lines"); var a = el("span", "sa", "+" + st.add + (st.add === 1 ? " line" : " lines"));
+      stEl.appendChild(d); stEl.appendChild(document.createTextNode("  ")); stEl.appendChild(a);
+    }
+    // choose which rows to show
+    var out = [], i = 0, n = rows.length;
+    while (i < n) {
+      if (rows[i].k !== "eq") { out.push(rows[i]); i++; continue; }
+      var j = i; while (j < n && rows[j].k === "eq") j++;
+      var run_ = j - i, keepHead = i === 0 ? 0 : ctx, keepTail = j === n ? 0 : ctx;
+      if (ctx >= 1e8 || run_ <= keepHead + keepTail + 1 || expanded[i]) { for (var q = i; q < j; q++) out.push(rows[q]); }
+      else {
+        for (var q1 = i; q1 < i + keepHead; q1++) out.push(rows[q1]);
+        out.push({ k: "gap", n: run_ - keepHead - keepTail, key: i });
+        for (var q2 = j - keepTail; q2 < j; q2++) out.push(rows[q2]);
+      }
+      i = j;
+    }
+    if (st.same && ta !== tb && (o.ws !== "none" || o.nocase || o.noblank || o.ignoreEol)) warns.push("The texts are not identical, but every difference is something you chose to ignore in the options.");
+    var truncated = false;
+    if (!showAll && out.length > CAP) { out = out.slice(0, CAP); truncated = true; }
+    draw(res, out, r, $("view").value, $("words").checked, o.nocase);
+    if (truncated) {
+      var more = el("div", "empty", "Showing the first " + CAP + " rows. "); var bt = el("button", "", "Show everything (may be slow)");
+      bt.addEventListener("click", function () { showAll = true; run(); }); more.appendChild(bt); res.appendChild(more);
+    }
+    res.classList.toggle("wrap", $("wrap").checked);
+    if (warns.length) { w.hidden = false; w.textContent = ""; var ul = el("ul"); warns.forEach(function (t) { ul.appendChild(el("li", "", t)); }); w.appendChild(ul); } else w.hidden = true;
+    lastRows = res.querySelectorAll("tr[data-chg]");
+    setNav(lastRows.length > 0);
+  }
+  function setNav(on) { $("prev").disabled = !on; $("next").disabled = !on; $("copy").disabled = !lastUnified; $("save").disabled = !lastUnified; }
+
+  function draw(host, rows, r, view, words, nocase) {
+    host.textContent = "";
+    var t = el("table", "d"), cg = document.createElement("colgroup");
+    var cols = view === "sbs" ? ["3.6em", "50%", "3.6em", "50%"] : ["3.6em", "3.6em", "1.6em", "auto"];
+    if (view === "sbs") { cg.innerHTML = ""; } 
+    cols.forEach(function (w) { var c = document.createElement("col"); if (w !== "50%" && w !== "auto") c.style.width = w; cg.appendChild(c); });
+    t.appendChild(cg);
+    var span = cols.length;
+    rows.forEach(function (x) {
+      var tr = el("tr");
+      if (x.k === "gap") {
+        tr.className = "gap"; var td = cell(tr, "", "⋯ " + x.n + " unchanged lines (click to show)"); td.colSpan = span;
+        tr.addEventListener("click", function () { expanded[x.key] = true; run(); });
+        t.appendChild(tr); return;
+      }
+      var A = x.a >= 0 ? r.A[x.a] : null, B = x.b >= 0 ? r.B[x.b] : null, pa = null, pb = null;
+      if (x.k === "mod" && words && A !== null && B !== null) {
+        var wd = wordDiff(A, B, nocase);
+        if (wd && wd.same >= 0.35) { pa = wd.a; pb = wd.b; }
+      }
+      var ign = x.ig ? " ign" : "";
+      if (x.chg) tr.setAttribute("data-chg", x.chg);
+      if (view === "sbs") {
+        cell(tr, "ln", x.a >= 0 ? String(x.a + 1) : "");
+        var ca = cell(tr, "tx " + (x.k === "eq" ? "" : (A === null ? "none" : "del")) + ign); if (A !== null) fill(ca, x.k === "mod" ? pa : null, A);
+        cell(tr, "ln", x.b >= 0 ? String(x.b + 1) : "");
+        var cb = cell(tr, "tx " + (x.k === "eq" ? "" : (B === null ? "none" : "add")) + ign); if (B !== null) fill(cb, x.k === "mod" ? pb : null, B);
+      } else {
+        // unified: removed line first, then added line
+        if (x.k === "eq") { cell(tr, "ln", String(x.a + 1)); cell(tr, "ln", String(x.b + 1)); cell(tr, "sg", " "); fill(cell(tr, "tx"), null, A); t.appendChild(tr); return; }
+        if (A !== null) {
+          cell(tr, "ln", String(x.a + 1)); cell(tr, "ln", ""); cell(tr, "sg del" + ign, "−"); fill(cell(tr, "tx del" + ign), pa, A);
+          t.appendChild(tr);
+        }
+        if (B !== null) {
+          var tr2 = A !== null ? el("tr") : tr;
+          cell(tr2, "ln", ""); cell(tr2, "ln", String(x.b + 1)); cell(tr2, "sg add" + ign, "+"); fill(cell(tr2, "tx add" + ign), pb, B);
+          if (tr2 !== tr) t.appendChild(tr2); else t.appendChild(tr);
+        }
+        return;
+      }
+      t.appendChild(tr);
+    });
+    host.appendChild(t);
+  }
+
+  // ---- buttons ----
+  function go(dir) {
+    if (!lastRows.length) return;
+    if (curIdx >= 0 && lastRows[curIdx]) lastRows[curIdx].classList.remove("cur");
+    curIdx = (curIdx + dir + lastRows.length) % lastRows.length;
+    var row = lastRows[curIdx]; row.classList.add("cur");
+    var box = $("result"), top = row.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
+    box.scrollTo({ top: Math.max(0, top - 60), behavior: "smooth" });
+    if (box.getBoundingClientRect().top < 0 || box.getBoundingClientRect().top > innerHeight - 120) box.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  $("next").addEventListener("click", function () { go(1); });
+  $("prev").addEventListener("click", function () { go(-1); });
+  $("swap").addEventListener("click", function () {
+    var x = $("ta").value; $("ta").value = $("tb").value; $("tb").value = x;
+    var n = names.a; names.a = names.b; names.b = n; showNames(); schedule();
+  });
+  function showNames() { $("nameA").textContent = names.a; $("nameB").textContent = names.b; }
+  $("clearA").addEventListener("click", function () { $("ta").value = ""; names.a = ""; showNames(); schedule(); });
+  $("clearB").addEventListener("click", function () { $("tb").value = ""; names.b = ""; showNames(); schedule(); });
+  $("copy").addEventListener("click", function () {
+    var done = function () { var b = $("copy"); b.textContent = "Copied!"; setTimeout(function () { b.textContent = "Copy as unified diff"; }, 1500); };
+    var fb = function () { var t = document.createElement("textarea"); t.value = lastUnified; t.style.position = "fixed"; t.style.opacity = "0"; document.body.appendChild(t); t.select(); try { document.execCommand("copy"); done(); } catch (e) {} document.body.removeChild(t); };
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(lastUnified).then(done, fb); else fb();
+  });
+  $("save").addEventListener("click", function () {
+    var blob = new Blob([lastUnified], { type: "text/plain" }), a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = "changes.diff"; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  });
+  $("sample").addEventListener("click", function () {
+    $("ta").value = "Shopping list\n\nmilk\neggs\nbread\nbutter\napples\nbananas\ncoffee\ntea\nsugar\nflour\nrice\npasta\n\nRemember to bring the bags.\n";
+    $("tb").value = "Shopping list\n\nmilk\neggs\nwholemeal bread\nbutter\napples\nbananas\ncoffee\ntea\nsugar\nflour\nrice\nnoodles\npasta\n\nRemember to bring the reusable bags.\n";
+    names = { a: "", b: "" }; showNames(); schedule();
+  });
+
+  // ---- files ----
+  function readInto(file, side) {
+    if (!file) return;
+    var fr = new FileReader();
+    fr.onload = function () { $(side === "a" ? "ta" : "tb").value = String(fr.result); names[side] = file.name; showNames(); schedule(); };
+    fr.readAsText(file);
+  }
+  [["a", "ta"], ["b", "tb"]].forEach(function (p) {
+    var side = p[0], box = $(p[1]), input = $("file" + side.toUpperCase());
+    $("open" + side.toUpperCase()).addEventListener("click", function () { input.click(); });
+    input.addEventListener("change", function () { readInto(input.files[0], side); input.value = ""; });
+    box.addEventListener("dragover", function (e) { e.preventDefault(); box.classList.add("drag"); });
+    box.addEventListener("dragleave", function () { box.classList.remove("drag"); });
+    box.addEventListener("drop", function (e) {
+      box.classList.remove("drag");
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) { e.preventDefault(); readInto(e.dataTransfer.files[0], side); }
+    });
+    box.addEventListener("input", function () { names[side] = ""; showNames(); });
+  });
+
+  ["ta", "tb"].forEach(function (id) { $(id).addEventListener("input", schedule); });
+  ["view", "ws", "nocase", "noblank", "ignoreEol", "ctx", "words", "wrap"].forEach(function (id) { $(id).addEventListener("change", function () { expanded = {}; curIdx = -1; run(); }); });
+  run();
+})();
+
+</script>
+</body>
+</html>

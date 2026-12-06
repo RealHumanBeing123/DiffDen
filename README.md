@@ -25,3 +25,5 @@ Notes:
 - It is made for text, code, configuration files and notes. Binary files are not supported.
 
 Just open `DiffDen.html` in any browser. It works with no internet connection.
+
+<img width="979" height="687" alt="dd" src="https://github.com/user-attachments/assets/81145e49-157a-4daf-8c5c-b45d85e038f9" />
